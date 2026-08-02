@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shadow-fang"
-version = "0.1.0.dev0"
+version = "0.2.0.dev0"
 description = "Linux-first continuous telemetry, detections, alerts, cases, and Shadow Evidence exchange"
 readme = "README.md"
 license = "PolyForm-Noncommercial-1.0.0"
@@ -18,7 +18,8 @@ dependencies = [
   "Jinja2==3.1.6",
   "psycopg[binary]==3.2.9",
   "python-multipart==0.0.20",
-  "shadow-core>=0.1.0.dev0,<0.2",
+  "shadow-core>=0.2.0.dev0,<0.3",
+  "nmap-flow-analyzer>=1.5.0.dev0,<1.6",
   "SQLAlchemy==2.0.43",
   "uvicorn==0.35.0",
 ]
@@ -50,4 +51,3 @@ python_version = "3.11"
 strict = true
 packages = ["shadow_fang"]
 mypy_path = "src"
-

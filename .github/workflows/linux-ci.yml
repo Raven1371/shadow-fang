@@ -24,20 +24,30 @@ jobs:
           --health-interval 10s --health-timeout 5s --health-retries 5
     steps:
       - uses: actions/checkout@v4
-      - name: Checkout pinned Shadow Core development branch
+      - name: Checkout immutable Shadow Core
         uses: actions/checkout@v4
         with:
           repository: Raven1371/shadow-core
-          ref: develop/linux-core-v0.1
+          ref: b5328e605a8a6879981f92343284e509f5e2c162
           path: shadow-core
+      - name: Checkout immutable Shadow Claw adapter library
+        uses: actions/checkout@v4
+        with:
+          repository: Raven1371/shadow-claw
+          ref: 8be191dd71045e5d6aa31d0401083dbaa4b96142
+          path: shadow-claw
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - run: python -m pip install ./shadow-core
+      - run: python -m pip install build==1.3.0
+      - run: python -m build --wheel shadow-core --outdir build/core-wheel
+      - run: python -m build --wheel shadow-claw --outdir build/claw-wheel
+      - run: python -m pip install build/core-wheel/shadow_core-0.2.0.dev0-py3-none-any.whl
+      - run: python -m pip install build/claw-wheel/nmap_flow_analyzer-1.5.0.dev0-py3-none-any.whl
       - run: python -m pip install --requirement requirements-dev.lock
       - run: python -m pip install --no-deps .
-      - run: python -m ruff check .
+      - run: python -m ruff check src tests migrations
       - run: python -m mypy
       - run: python -m pytest -q
         env:
@@ -54,13 +64,23 @@ jobs:
     steps:
       - run: dnf install -y git python3.11 python3.11-pip
       - uses: actions/checkout@v4
-      - name: Checkout pinned Shadow Core development branch
+      - name: Checkout immutable Shadow Core
         uses: actions/checkout@v4
         with:
           repository: Raven1371/shadow-core
-          ref: develop/linux-core-v0.1
+          ref: b5328e605a8a6879981f92343284e509f5e2c162
           path: shadow-core
-      - run: python3.11 -m pip install ./shadow-core
+      - name: Checkout immutable Shadow Claw adapter library
+        uses: actions/checkout@v4
+        with:
+          repository: Raven1371/shadow-claw
+          ref: 8be191dd71045e5d6aa31d0401083dbaa4b96142
+          path: shadow-claw
+      - run: python3.11 -m pip install build==1.3.0
+      - run: python3.11 -m build --wheel shadow-core --outdir build/core-wheel
+      - run: python3.11 -m build --wheel shadow-claw --outdir build/claw-wheel
+      - run: python3.11 -m pip install build/core-wheel/shadow_core-0.2.0.dev0-py3-none-any.whl
+      - run: python3.11 -m pip install build/claw-wheel/nmap_flow_analyzer-1.5.0.dev0-py3-none-any.whl
       - run: python3.11 -m pip install --requirement requirements-dev.lock
       - run: python3.11 -m pip install --no-deps .
       - run: python3.11 -m pytest -q -m "not postgresql"
