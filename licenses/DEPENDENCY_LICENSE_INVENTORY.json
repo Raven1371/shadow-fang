@@ -1,0 +1,17 @@
+{
+  "generated_for": "shadow-fang 0.1.0.dev0",
+  "dependencies": [
+    {"name": "alembic", "version": "1.16.4", "license": "MIT"},
+    {"name": "argon2-cffi", "version": "25.1.0", "license": "MIT"},
+    {"name": "fastapi", "version": "0.116.1", "license": "MIT"},
+    {"name": "itsdangerous", "version": "2.2.0", "license": "BSD-3-Clause"},
+    {"name": "Jinja2", "version": "3.1.6", "license": "BSD-3-Clause"},
+    {"name": "psycopg", "version": "3.2.9", "license": "LGPL-3.0-only"},
+    {"name": "python-multipart", "version": "0.0.20", "license": "Apache-2.0"},
+    {"name": "Shadow Core", "version": "0.1.0.dev0", "license": "PolyForm-Noncommercial-1.0.0"},
+    {"name": "SQLAlchemy", "version": "2.0.43", "license": "MIT"},
+    {"name": "uvicorn", "version": "0.35.0", "license": "BSD-3-Clause"}
+  ],
+  "note": "This inventory is repository-specific. Transitive dependencies must be added from the locked development environment before a release build."
+}
+

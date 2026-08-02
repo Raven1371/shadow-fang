@@ -1,0 +1,36 @@
+services:
+  web-api:
+    build: ..
+    command: ["shadow-fang", "serve", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      SHADOW_FANG_DATABASE_URL: postgresql+psycopg://shadow_fang:${SHADOW_FANG_DB_PASSWORD:?required}@postgresql/shadow_fang
+      SHADOW_FANG_SECRET_KEY: ${SHADOW_FANG_SECRET_KEY:?required}
+      SHADOW_FANG_EVIDENCE_ROOT: /var/lib/shadow-fang/evidence
+    volumes:
+      - evidence:/var/lib/shadow-fang/evidence
+    depends_on: [postgresql]
+
+  worker:
+    build: ..
+    command: ["shadow-fang", "worker"]
+    environment:
+      SHADOW_FANG_DATABASE_URL: postgresql+psycopg://shadow_fang:${SHADOW_FANG_DB_PASSWORD:?required}@postgresql/shadow_fang
+      SHADOW_FANG_SECRET_KEY: ${SHADOW_FANG_SECRET_KEY:?required}
+      SHADOW_FANG_EVIDENCE_ROOT: /var/lib/shadow-fang/evidence
+    volumes:
+      - evidence:/var/lib/shadow-fang/evidence
+    depends_on: [postgresql]
+
+  postgresql:
+    image: postgres:17.6
+    environment:
+      POSTGRES_DB: shadow_fang
+      POSTGRES_USER: shadow_fang
+      POSTGRES_PASSWORD: ${SHADOW_FANG_DB_PASSWORD:?required}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+
+volumes:
+  evidence:
+  postgres:
+
