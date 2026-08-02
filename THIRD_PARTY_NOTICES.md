@@ -28,3 +28,7 @@ Complete license texts copied from installed packages are stored below
 `licenses/python`, `licenses/python-packages`, `licenses/pyinstaller`,
 `licenses/graphviz`, `licenses/native-libraries`, and `licenses/appimage` when
 applicable to the artifact.
+
+Shadow Fang additionally bundles HTMX 2.0.10 locally under the BSD 2-Clause
+License. Its license text is stored at `licenses/HTMX-LICENSE.txt`; no runtime
+CDN is used.

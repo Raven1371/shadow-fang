@@ -1,0 +1,66 @@
+name: Linux CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, "develop/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu-postgresql:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_DB: shadow_fang_test
+          POSTGRES_USER: shadow_fang
+          POSTGRES_PASSWORD: test-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U shadow_fang -d shadow_fang_test"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout pinned Shadow Core development branch
+        uses: actions/checkout@v4
+        with:
+          repository: Raven1371/shadow-core
+          ref: develop/linux-core-v0.1
+          path: shadow-core
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install ./shadow-core
+      - run: python -m pip install --requirement requirements-dev.lock
+      - run: python -m pip install --no-deps .
+      - run: python -m ruff check .
+      - run: python -m mypy
+      - run: python -m pytest -q
+        env:
+          SHADOW_FANG_TEST_POSTGRES_URL: postgresql+psycopg://shadow_fang:test-only-password@localhost:5432/shadow_fang_test
+      - run: alembic upgrade head
+        env:
+          SHADOW_FANG_DATABASE_URL: postgresql+psycopg://shadow_fang:test-only-password@localhost:5432/shadow_fang_test
+      - run: python -m build
+      - run: python -m pip check
+
+  rocky:
+    runs-on: ubuntu-24.04
+    container: rockylinux:9
+    steps:
+      - run: dnf install -y git python3.11 python3.11-pip
+      - uses: actions/checkout@v4
+      - name: Checkout pinned Shadow Core development branch
+        uses: actions/checkout@v4
+        with:
+          repository: Raven1371/shadow-core
+          ref: develop/linux-core-v0.1
+          path: shadow-core
+      - run: python3.11 -m pip install ./shadow-core
+      - run: python3.11 -m pip install --requirement requirements-dev.lock
+      - run: python3.11 -m pip install --no-deps .
+      - run: python3.11 -m pytest -q -m "not postgresql"
