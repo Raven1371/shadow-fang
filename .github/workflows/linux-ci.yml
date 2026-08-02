@@ -36,6 +36,7 @@ jobs:
           cache: pip
       - run: python -m pip install ./shadow-core
       - run: python -m pip install --requirement requirements-dev.lock
+      - run: python -m pip install --no-deps .
       - run: python -m ruff check .
       - run: python -m mypy
       - run: python -m pytest -q
@@ -61,5 +62,5 @@ jobs:
           path: shadow-core
       - run: python3.11 -m pip install ./shadow-core
       - run: python3.11 -m pip install --requirement requirements-dev.lock
+      - run: python3.11 -m pip install --no-deps .
       - run: python3.11 -m pytest -q -m "not postgresql"
-
