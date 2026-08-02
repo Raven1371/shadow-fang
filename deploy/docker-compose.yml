@@ -1,36 +1,94 @@
+name: shadow-fang
+
+x-fang-service: &fang-service
+  build: ..
+  restart: on-failure:5
+  read_only: true
+  user: "65532:65532"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp:size=256m,mode=0700]
+  environment: &fang-environment
+    SHADOW_FANG_DATABASE_URL: postgresql+psycopg://shadow_fang:${SHADOW_FANG_DB_PASSWORD:?required}@postgresql/shadow_fang
+    SHADOW_FANG_SECRET_KEY_FILE: /run/secrets/signing_key
+    SHADOW_FANG_SESSION_SECRET_FILE: /run/secrets/session_secret
+    SHADOW_FANG_CSRF_SECRET_FILE: /run/secrets/csrf_secret
+    SHADOW_FANG_BOOTSTRAP_TOKEN_FILE: /run/secrets/bootstrap_token
+    SHADOW_FANG_EVIDENCE_ROOT: /var/lib/shadow-fang/evidence
+  secrets: [signing_key, session_secret, csrf_secret, bootstrap_token]
+  volumes:
+    - evidence:/var/lib/shadow-fang/evidence
+  depends_on:
+    postgresql:
+      condition: service_healthy
+  networks: [backend]
+
 services:
-  web-api:
-    build: ..
-    command: ["shadow-fang", "serve", "--host", "0.0.0.0", "--port", "8080"]
-    environment:
-      SHADOW_FANG_DATABASE_URL: postgresql+psycopg://shadow_fang:${SHADOW_FANG_DB_PASSWORD:?required}@postgresql/shadow_fang
-      SHADOW_FANG_SECRET_KEY: ${SHADOW_FANG_SECRET_KEY:?required}
-      SHADOW_FANG_EVIDENCE_ROOT: /var/lib/shadow-fang/evidence
+  reverse-proxy:
+    image: nginx:1.28.0-alpine
+    restart: on-failure:5
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/var/cache/nginx:size=64m,mode=0750, /var/run:size=1m,mode=0750]
+    ports: ["443:8443", "80:8080"]
     volumes:
-      - evidence:/var/lib/shadow-fang/evidence
-    depends_on: [postgresql]
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${SHADOW_FANG_TLS_DIRECTORY:?required}:/run/tls:ro
+    depends_on:
+      web-api:
+        condition: service_healthy
+    networks: [frontend, backend]
+
+  web-api:
+    <<: *fang-service
+    command: ["shadow-fang", "serve", "--host", "0.0.0.0", "--port", "8080"]
+    expose: ["8080"]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   worker:
-    build: ..
+    <<: *fang-service
     command: ["shadow-fang", "worker"]
-    environment:
-      SHADOW_FANG_DATABASE_URL: postgresql+psycopg://shadow_fang:${SHADOW_FANG_DB_PASSWORD:?required}@postgresql/shadow_fang
-      SHADOW_FANG_SECRET_KEY: ${SHADOW_FANG_SECRET_KEY:?required}
-      SHADOW_FANG_EVIDENCE_ROOT: /var/lib/shadow-fang/evidence
-    volumes:
-      - evidence:/var/lib/shadow-fang/evidence
-    depends_on: [postgresql]
+    stop_grace_period: 45s
 
   postgresql:
     image: postgres:17.6
+    restart: on-failure:5
+    shm_size: 256mb
     environment:
       POSTGRES_DB: shadow_fang
       POSTGRES_USER: shadow_fang
       POSTGRES_PASSWORD: ${SHADOW_FANG_DB_PASSWORD:?required}
     volumes:
       - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U shadow_fang -d shadow_fang"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
 
 volumes:
   evidence:
   postgres:
 
+networks:
+  frontend:
+  backend:
+    internal: true
+
+secrets:
+  signing_key:
+    file: ${SHADOW_FANG_SIGNING_KEY_FILE:?required}
+  session_secret:
+    file: ${SHADOW_FANG_SESSION_SECRET_FILE:?required}
+  csrf_secret:
+    file: ${SHADOW_FANG_CSRF_SECRET_FILE:?required}
+  bootstrap_token:
+    file: ${SHADOW_FANG_BOOTSTRAP_TOKEN_FILE:?required}

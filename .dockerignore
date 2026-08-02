@@ -1,0 +1,9 @@
+.git
+.venv
+dist
+data
+__pycache__
+*.pyc
+build/*
+!build/wheelhouse/
+!build/wheelhouse/**
