@@ -1,0 +1,12 @@
+[shadow_fang]
+evidence_root = "/var/lib/shadow-fang/evidence"
+session_minutes = 480
+maximum_upload_bytes = 2147483648
+database_pool_size = 10
+database_pool_overflow = 5
+statement_timeout_ms = 30000
+lock_timeout_ms = 5000
+idle_transaction_timeout_ms = 60000
+
+# Do not put passwords, signing keys, session secrets, CSRF secrets, or
+# bootstrap tokens in this file. Use the documented environment/file injection.
