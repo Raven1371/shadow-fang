@@ -1,5 +1,5 @@
 {
-  "generated_for": "shadow-fang 0.1.0.dev0",
+  "generated_for": "shadow-fang 0.2.0.dev0",
   "dependencies": [
     {"name": "alembic", "version": "1.16.4", "license": "MIT", "scope": "runtime"},
     {"name": "annotated-types", "version": "0.8.0", "license": "MIT", "scope": "runtime"},
@@ -44,7 +44,12 @@
     {"name": "rpds-py", "version": "0.27.0", "license": "MIT", "scope": "runtime"},
     {"name": "ruff", "version": "0.12.8", "license": "MIT", "scope": "development"},
     {"name": "setuptools", "version": "80.9.0", "license": "MIT", "scope": "development"},
-    {"name": "Shadow Core", "version": "0.1.0.dev0", "license": "PolyForm-Noncommercial-1.0.0", "scope": "runtime"},
+    {"name": "Shadow Core", "version": "0.2.0.dev0", "license": "PolyForm-Noncommercial-1.0.0", "scope": "runtime"},
+    {"name": "nmap-flow-analyzer", "version": "1.5.0.dev0", "license": "PolyForm-Noncommercial-1.0.0", "scope": "runtime adapter library"},
+    {"name": "defusedxml", "version": "0.7.1", "license": "PSF-2.0", "scope": "runtime transitive"},
+    {"name": "PyYAML", "version": "6.0.2", "license": "MIT", "scope": "runtime transitive"},
+    {"name": "openpyxl", "version": "3.1.5", "license": "MIT", "scope": "runtime transitive"},
+    {"name": "et_xmlfile", "version": "2.0.0", "license": "MIT", "scope": "runtime transitive"},
     {"name": "SQLAlchemy", "version": "2.0.43", "license": "MIT", "scope": "runtime"},
     {"name": "starlette", "version": "0.47.3", "license": "BSD-3-Clause", "scope": "runtime"},
     {"name": "typing-inspection", "version": "0.4.2", "license": "MIT", "scope": "runtime"},

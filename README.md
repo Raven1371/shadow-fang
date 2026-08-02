@@ -14,7 +14,12 @@ Shadow Core ensures both applications understand the same evidence. The
 software recommends; the human decides and implements. Fang never performs
 automatic security enforcement.
 
+Development version `0.2.0.dev0` adds durable, bounded PCAP, PCAPNG, and
+Suricata EVE ingestion using Claw's narrow reusable adapter library. Raw files
+remain on the protected evidence filesystem; normalized records, diagnostics,
+sensor health, metrics, and parser-bound checkpoints are persisted only after
+validated transactional batches. No uploaded file or Suricata rule is executed.
+
 Project-owned material uses PolyForm Noncommercial License 1.0.0. Commercial
 use requires a separate written license. Third-party dependencies retain their
 own licenses.
-
