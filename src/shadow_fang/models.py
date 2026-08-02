@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -245,7 +245,74 @@ class SchemaVersion(Base):
     applied_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class IngestionAdapterState(TenantMixin, Base):
+    __tablename__ = "ingestion_adapter_states"
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    batch_id: Mapped[str] = mapped_column(ForeignKey("ingestion_batches.id", ondelete="CASCADE"), index=True)
+    adapter_name: Mapped[str] = mapped_column(String(100), index=True)
+    adapter_version: Mapped[str] = mapped_column(String(40))
+    source_sha256: Mapped[str] = mapped_column(String(64), index=True)
+    status: Mapped[str] = mapped_column(String(40), index=True)
+    checkpoint: Mapped[dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    __table_args__ = (UniqueConstraint("batch_id", "adapter_name", "source_sha256", name="uq_adapter_source"),)
+
+
+class ParserDiagnostic(TenantMixin, Base):
+    __tablename__ = "parser_diagnostics"
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    batch_id: Mapped[str] = mapped_column(ForeignKey("ingestion_batches.id", ondelete="CASCADE"), index=True)
+    severity: Mapped[str] = mapped_column(String(32), index=True)
+    code: Mapped[str] = mapped_column(String(100), index=True)
+    byte_offset: Mapped[int | None] = mapped_column(BigInteger)
+    record_number: Mapped[int | None] = mapped_column(BigInteger)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+
+
+class CaptureInterface(TenantMixin, Base):
+    __tablename__ = "capture_interfaces"
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    raw_evidence_id: Mapped[str] = mapped_column(ForeignKey("raw_evidence.id", ondelete="CASCADE"), index=True)
+    section_index: Mapped[int] = mapped_column(Integer)
+    interface_index: Mapped[int] = mapped_column(Integer)
+    link_type: Mapped[int | None] = mapped_column(Integer)
+    timestamp_resolution: Mapped[float | None] = mapped_column(Float)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    __table_args__ = (UniqueConstraint("raw_evidence_id", "section_index", "interface_index", name="uq_capture_interface"),)
+
+
+class SensorHealth(TenantMixin, Base):
+    __tablename__ = "sensor_health"
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    batch_id: Mapped[str] = mapped_column(ForeignKey("ingestion_batches.id", ondelete="CASCADE"), index=True)
+    sensor_id: Mapped[str] = mapped_column(String(100), index=True)
+    status: Mapped[str] = mapped_column(String(32), index=True)
+    observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+
+
+class RecordCorrelation(TenantMixin, Base):
+    __tablename__ = "record_correlations"
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    left_event_id: Mapped[str] = mapped_column(ForeignKey("normalized_events.id", ondelete="CASCADE"), index=True)
+    right_event_id: Mapped[str] = mapped_column(ForeignKey("normalized_events.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(32), index=True)
+    basis: Mapped[str] = mapped_column(String(100))
+    details: Mapped[dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+
+
+class IngestionMetric(TenantMixin, Base):
+    __tablename__ = "ingestion_metrics"
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    batch_id: Mapped[str] = mapped_column(ForeignKey("ingestion_batches.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(100), index=True)
+    value: Mapped[float] = mapped_column(Float)
+    unit: Mapped[str] = mapped_column(String(40))
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 Index("ix_alert_status_created", Alert.status, Alert.created_at)
 Index("ix_case_status_updated", Case.status, Case.updated_at)
 Index("ix_jobs_claim", BackgroundJob.status, BackgroundJob.next_attempt_at)
+Index("ix_adapter_checkpoint", IngestionAdapterState.source_sha256, IngestionAdapterState.status)
 
