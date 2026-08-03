@@ -59,8 +59,11 @@ jobs:
         env:
           PGPASSWORD: test-only-password
         run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          sudo sh -c 'echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
           sudo apt-get update
-          sudo apt-get install -y postgresql-client
+          sudo apt-get install -y postgresql-client-17
           pg_dump --format=custom --no-owner --no-privileges -h localhost -U shadow_fang -d shadow_fang_test -f build/shadow-fang.dump
           createdb -h localhost -U shadow_fang shadow_fang_restore
           pg_restore --exit-on-error --no-owner --no-privileges -h localhost -U shadow_fang -d shadow_fang_restore build/shadow-fang.dump
