@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from shadow_core.identifiers import stable_identifier
 
-from ..auth import LoginRateLimiter, hash_password, new_session, verify_csrf, verify_password
+from ..auth import LoginRateLimiter, hash_password, new_session, require_role, verify_csrf, verify_password
 from ..config import Settings
 from ..evidence import import_shadow_package
 from ..models import (
@@ -26,14 +26,14 @@ from ..models import (
     IngestionBatch, NetworkFlow, NormalizedEvent, Role,
     SessionRecord, User, UserRole,
 )
-
-MAX_UPLOAD = 2 * 1024 * 1024 * 1024
+from ..storage import initialize_evidence_root
 
 
 def create_app(settings: Settings, factory: sessionmaker[Session], *, create_schema: bool = False) -> FastAPI:
+    initialize_evidence_root(settings.evidence_root, production=settings.production, minimum_free_bytes=1)
     if create_schema:
         Base.metadata.create_all(factory.kw["bind"])
-    app = FastAPI(title="Shadow Fang", version="0.1.0.dev0")
+    app = FastAPI(title="Shadow Fang", version="0.3.0.dev0", docs_url=None if settings.production else "/docs")
     package_root = Path(__file__).resolve().parents[1]
     app.mount("/static", StaticFiles(directory=package_root / "static"), name="static")
     templates = Jinja2Templates(directory=package_root / "templates")
@@ -58,6 +58,15 @@ def create_app(settings: Settings, factory: sessionmaker[Session], *, create_sch
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/health/ready")
+    def readiness() -> dict[str, str]:
+        try:
+            with factory() as session:
+                session.execute(select(1))
+        except Exception as exc:
+            raise HTTPException(503, "database unavailable") from exc
+        return {"status": "ok", "database": "connected", "version": "0.3.0.dev0"}
 
     @app.get("/login", response_class=HTMLResponse)
     def login_form(request: Request) -> HTMLResponse:
@@ -116,6 +125,10 @@ def create_app(settings: Settings, factory: sessionmaker[Session], *, create_sch
         session: Session = Depends(database),
     ) -> dict[str, object]:
         verify_csrf(auth[1].csrf_token, request.headers.get("X-CSRF-Token", ""))
+        try:
+            require_role(auth[2], {"Admin", "Analyst"})
+        except PermissionError as exc:
+            raise HTTPException(403, "insufficient role") from exc
         settings.evidence_root.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd, name = tempfile.mkstemp(prefix=".upload-", suffix=".shadowevidence.zip", dir=settings.evidence_root)
         os.close(fd)
@@ -125,7 +138,7 @@ def create_app(settings: Settings, factory: sessionmaker[Session], *, create_sch
             with staged.open("wb") as handle:
                 while chunk := await package.read(1024 * 1024):
                     total += len(chunk)
-                    if total > MAX_UPLOAD:
+                    if total > settings.maximum_upload_bytes:
                         raise HTTPException(413, "upload exceeds limit")
                     handle.write(chunk)
             summary = import_shadow_package(session, staged, settings.evidence_root / "raw", auth[0].id)
