@@ -23,28 +23,28 @@ jobs:
           --health-cmd "pg_isready -U shadow_fang -d shadow_fang_test"
           --health-interval 10s --health-timeout 5s --health-retries 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Checkout immutable Shadow Core
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: Raven1371/shadow-core
-          ref: b5328e605a8a6879981f92343284e509f5e2c162
+          ref: 066c55cabf8887f17c32b45d3071177c06370a99
           path: shadow-core
       - name: Checkout immutable Shadow Claw adapter library
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: Raven1371/shadow-claw
-          ref: 8be191dd71045e5d6aa31d0401083dbaa4b96142
+          ref: c4c21ebc719e49ecf5d625ed6590824b17b41753
           path: shadow-claw
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install build==1.3.0
       - run: python -m build --wheel shadow-core --outdir build/core-wheel
       - run: python -m build --wheel shadow-claw --outdir build/claw-wheel
-      - run: python -m pip install build/core-wheel/shadow_core-0.2.0.dev0-py3-none-any.whl
-      - run: python -m pip install build/claw-wheel/nmap_flow_analyzer-1.5.0.dev0-py3-none-any.whl
+      - run: python -m pip install build/core-wheel/shadow_core-0.3.0.dev0-py3-none-any.whl
+      - run: python -m pip install build/claw-wheel/nmap_flow_analyzer-1.6.0.dev0-py3-none-any.whl
       - run: python -m pip install --requirement requirements-dev.lock
       - run: python -m pip install --no-deps .
       - run: python -m ruff check src tests migrations
@@ -55,32 +55,65 @@ jobs:
       - run: alembic upgrade head
         env:
           SHADOW_FANG_DATABASE_URL: postgresql+psycopg://shadow_fang:test-only-password@localhost:5432/shadow_fang_test
+      - name: PostgreSQL logical backup and empty-database restore
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          pg_dump --format=custom --no-owner --no-privileges -h localhost -U shadow_fang -d shadow_fang_test -f build/shadow-fang.dump
+          createdb -h localhost -U shadow_fang shadow_fang_restore
+          pg_restore --exit-on-error --no-owner --no-privileges -h localhost -U shadow_fang -d shadow_fang_restore build/shadow-fang.dump
+          test "$(psql -At -h localhost -U shadow_fang -d shadow_fang_restore -c 'select count(*) from alembic_version')" = "1"
+          test "$(psql -At -h localhost -U shadow_fang -d shadow_fang_restore -c 'select version_num from alembic_version')" = "0002_streaming_ingestion"
       - run: python -m build
       - run: python -m pip check
+      - run: python scripts/generate-sbom.py --lock requirements.lock --component shadow-fang --version 0.3.0.dev0 --output build/shadow-fang.cdx.json
+      - name: Build and validate offline deployment wheelhouse
+        run: |
+          bash scripts/build-offline-wheelhouse.sh shadow-core shadow-claw
+          docker build --network=none --tag shadow-fang:ci .
+      - name: Validate production Compose topology
+        run: |
+          mkdir -p build/ci-secrets build/ci-tls
+          printf '%064d' 1 > build/ci-secrets/signing
+          printf '%064d' 2 > build/ci-secrets/session
+          printf '%064d' 3 > build/ci-secrets/csrf
+          printf '%064d' 4 > build/ci-secrets/bootstrap
+          touch build/ci-tls/tls.crt build/ci-tls/tls.key
+          SHADOW_FANG_DB_PASSWORD=test-only-database-password \
+          SHADOW_FANG_SIGNING_KEY_FILE="$PWD/build/ci-secrets/signing" \
+          SHADOW_FANG_SESSION_SECRET_FILE="$PWD/build/ci-secrets/session" \
+          SHADOW_FANG_CSRF_SECRET_FILE="$PWD/build/ci-secrets/csrf" \
+          SHADOW_FANG_BOOTSTRAP_TOKEN_FILE="$PWD/build/ci-secrets/bootstrap" \
+          SHADOW_FANG_TLS_DIRECTORY="$PWD/build/ci-tls" \
+          docker compose -f deploy/docker-compose.yml config --quiet
 
   rocky:
     runs-on: ubuntu-24.04
     container: rockylinux:9
     steps:
       - run: dnf install -y git python3.11 python3.11-pip
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Checkout immutable Shadow Core
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: Raven1371/shadow-core
-          ref: b5328e605a8a6879981f92343284e509f5e2c162
+          ref: 066c55cabf8887f17c32b45d3071177c06370a99
           path: shadow-core
       - name: Checkout immutable Shadow Claw adapter library
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: Raven1371/shadow-claw
-          ref: 8be191dd71045e5d6aa31d0401083dbaa4b96142
+          ref: c4c21ebc719e49ecf5d625ed6590824b17b41753
           path: shadow-claw
       - run: python3.11 -m pip install build==1.3.0
       - run: python3.11 -m build --wheel shadow-core --outdir build/core-wheel
       - run: python3.11 -m build --wheel shadow-claw --outdir build/claw-wheel
-      - run: python3.11 -m pip install build/core-wheel/shadow_core-0.2.0.dev0-py3-none-any.whl
-      - run: python3.11 -m pip install build/claw-wheel/nmap_flow_analyzer-1.5.0.dev0-py3-none-any.whl
+      - run: python3.11 -m pip install build/core-wheel/shadow_core-0.3.0.dev0-py3-none-any.whl
+      - run: python3.11 -m pip install build/claw-wheel/nmap_flow_analyzer-1.6.0.dev0-py3-none-any.whl
       - run: python3.11 -m pip install --requirement requirements-dev.lock
       - run: python3.11 -m pip install --no-deps .
       - run: python3.11 -m pytest -q -m "not postgresql"
+      - run: python3.11 -m build
+      - run: python3.11 scripts/generate-sbom.py --lock requirements.lock --component shadow-fang --version 0.3.0.dev0 --output build/shadow-fang.cdx.json
