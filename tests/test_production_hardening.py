@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+import yaml
 
 from shadow_fang.config import Settings
 from shadow_fang.storage import atomic_publish, contained_path, initialize_evidence_root
@@ -48,3 +49,30 @@ def test_evidence_layout_boundary_and_atomic_publication(tmp_path: Path) -> None
     assert target.read_bytes() == b"evidence"
     with pytest.raises(ValueError, match="escapes"):
         contained_path(root, tmp_path / "outside")
+
+
+def test_compose_assets_preserve_unprivileged_runtime_boundaries() -> None:
+    root = Path(__file__).resolve().parents[1]
+    compose = yaml.safe_load((root / "deploy/docker-compose.yml").read_text(encoding="utf-8"))
+    fang = compose["x-fang-service"]
+    proxy = compose["services"]["reverse-proxy"]
+    postgresql = compose["services"]["postgresql"]
+    assert fang["user"] == "65532:65532"
+    assert fang["tmpfs"] == ["/tmp:size=256m,mode=0700"]
+    assert proxy["user"] == "101:101"
+    assert proxy["cap_drop"] == ["ALL"] and "cap_add" not in proxy
+    assert all("uid=101,gid=101" in item for item in proxy["tmpfs"])
+    assert postgresql["environment"]["POSTGRES_USER"] == "shadow_fang_admin"
+    assert "postgresql-init.sh" in postgresql["volumes"][1]
+
+
+def test_container_build_includes_offline_dependencies_and_migrations() -> None:
+    root = Path(__file__).resolve().parents[1]
+    ignore = (root / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+    initialization = (root / "deploy/postgresql-init.sh").read_text(encoding="utf-8")
+    assert "!build/wheelhouse" in ignore and "!build/wheelhouse/**" in ignore
+    assert "COPY alembic.ini" in dockerfile and "COPY migrations" in dockerfile
+    assert "chmod 0700 /var/lib/shadow-fang/evidence" in dockerfile
+    for boundary in ("NOSUPERUSER", "NOCREATEDB", "NOCREATEROLE", "NOREPLICATION"):
+        assert boundary in initialization
