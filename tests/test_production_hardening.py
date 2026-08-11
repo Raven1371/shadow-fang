@@ -101,3 +101,17 @@ def test_ci_supplies_every_required_compose_database_setting() -> None:
         "SHADOW_FANG_DB_PASSWORD",
     ):
         assert f"{name}=" in compose_validation
+
+
+def test_closed_network_runbook_covers_required_operator_gates() -> None:
+    root = Path(__file__).resolve().parents[1]
+    guide = (root / "docs/PRODUCTION_DEPLOYMENT.md").read_text(encoding="utf-8")
+    for required in (
+        "python3.14-venv",
+        "sha256sum --check",
+        "--no-index",
+        "docker load",
+        "alembic upgrade head",
+        "BACKUP_RESTORE_UPGRADE.md",
+    ):
+        assert required in guide

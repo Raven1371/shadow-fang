@@ -24,6 +24,67 @@ Use a dedicated `shadow_fang` login role and a separately controlled migration r
 
 Install locally built wheels into `/opt/shadow-fang/venv`, store configuration under `/etc/shadow-fang`, data under `/var/lib/shadow-fang`, and backups under a separate `/var/backups/shadow-fang` mount. Run API and worker as an unprivileged `shadowfang` account under systemd with `NoNewPrivileges=yes`, `PrivateTmp=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, `RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6`, bounded `MemoryMax`, `CPUQuota`, `LimitNOFILE`, and write access only to approved data paths. Nginx remains the only externally listening service.
 
+## Closed-network Ubuntu 26.04 installation
+
+Build the transfer set on an approved, networked Ubuntu 26.04 LTS x86-64
+staging host that matches the disconnected target. Before disconnecting the
+target, install `python3.14-venv` and its operating-system dependencies from
+approved Ubuntu media or an internal mirror and verify `python3 -m venv
+--help`. The Shadow transfer set does not replace operating-system packages.
+
+For a native Python installation, build Core, Claw, and Fang wheels and use
+Fang's pinned `requirements.lock` to download every dependency into one
+Python 3.14 wheelhouse. Do not mix wheels built for another Python ABI or
+architecture. For the Compose topology, also save the fully built Fang image
+and the exact Nginx and PostgreSQL images referenced by
+`deploy/docker-compose.yml` with `docker save`. Include the Compose file,
+Nginx configuration, PostgreSQL initialization script, this guide, and
+`BACKUP_RESTORE_UPGRADE.md`. Do not put passwords, TLS private keys, bootstrap
+tokens, or other runtime secrets in the transfer set.
+
+Generate a SHA-256 inventory only after the set is complete:
+
+```bash
+find shadow-transfer -type f ! -name SHA256SUMS -print0 \
+  | sort -z | xargs -0 sha256sum > shadow-transfer/SHA256SUMS
+```
+
+Transfer the directory using approved media. On the disconnected host, verify
+the inventory before opening or installing any artifact:
+
+```bash
+sha256sum --check shadow-transfer/SHA256SUMS
+```
+
+Install the native Python set without an index and confirm dependency health:
+
+```bash
+python3 -m venv /opt/shadow-fang/venv
+/opt/shadow-fang/venv/bin/python -m pip install \
+  --no-index --find-links shadow-transfer/python314-wheelhouse \
+  shadow-core==0.3.0.dev0 nmap-flow-analyzer==1.6.0.dev0 \
+  shadow-fang==0.3.0.dev0
+/opt/shadow-fang/venv/bin/python -m pip check
+```
+
+For Compose, load the saved images with `docker load`, verify their IDs against
+the staging record, and create fresh owner-controlled secret and TLS files with
+the ownership and modes specified above. Set every variable in
+`.env.production.example`; percent-encode the application password in
+`SHADOW_FANG_DATABASE_URL`. Validate with `docker compose config --quiet`.
+Start PostgreSQL first, run `alembic upgrade head` using the Fang image, and
+only then start the API, worker, and reverse proxy. Validate HTTPS
+`/health/ready`, perform the one-time administrator bootstrap, remove the
+bootstrap material, restart the services, and confirm readiness and persisted
+row counts. Keep external networking disabled throughout installation and
+validation.
+
+Before acceptance, perform the coordinated backup and empty-target restore in
+`BACKUP_RESTORE_UPGRADE.md`. Retain the verified transfer inventory, image IDs,
+source commit IDs, migration head, SBOMs, and backup hashes with the operator's
+release record. A checksum failure, missing wheel or image, attempted index
+access, migration failure, or restore mismatch blocks installation.
+
 ## Observability
 
 `/health` is a liveness endpoint; `/health/ready` checks database connectivity and reports only safe version state. Operational logs use UTC and job/correlation identifiers and must exclude secrets, tokens, raw packet payloads, and unnecessary evidence content. Rotate proxy, API, worker, and audit logs. Audit records are append-oriented and unavailable for ordinary analyst mutation.
