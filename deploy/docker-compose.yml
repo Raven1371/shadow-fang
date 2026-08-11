@@ -7,9 +7,9 @@ x-fang-service: &fang-service
   user: "65532:65532"
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
-  tmpfs: [/tmp:size=256m,mode=0700]
+  tmpfs: ["/tmp:size=256m,mode=0700"]
   environment: &fang-environment
-    SHADOW_FANG_DATABASE_URL: postgresql+psycopg://shadow_fang:${SHADOW_FANG_DB_PASSWORD:?required}@postgresql/shadow_fang
+    SHADOW_FANG_DATABASE_URL: ${SHADOW_FANG_DATABASE_URL:?required}
     SHADOW_FANG_SECRET_KEY_FILE: /run/secrets/signing_key
     SHADOW_FANG_SESSION_SECRET_FILE: /run/secrets/session_secret
     SHADOW_FANG_CSRF_SECRET_FILE: /run/secrets/csrf_secret
@@ -28,10 +28,10 @@ services:
     image: nginx:1.28.0-alpine
     restart: on-failure:5
     read_only: true
+    user: "101:101"
     cap_drop: [ALL]
-    cap_add: [NET_BIND_SERVICE]
     security_opt: [no-new-privileges:true]
-    tmpfs: [/var/cache/nginx:size=64m,mode=0750, /var/run:size=1m,mode=0750]
+    tmpfs: ["/var/cache/nginx:size=64m,mode=0750,uid=101,gid=101", "/var/run:size=1m,mode=0750,uid=101,gid=101"]
     ports: ["443:8443", "80:8080"]
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
@@ -63,10 +63,12 @@ services:
     shm_size: 256mb
     environment:
       POSTGRES_DB: shadow_fang
-      POSTGRES_USER: shadow_fang
-      POSTGRES_PASSWORD: ${SHADOW_FANG_DB_PASSWORD:?required}
+      POSTGRES_USER: shadow_fang_admin
+      POSTGRES_PASSWORD: ${SHADOW_FANG_DB_ADMIN_PASSWORD:?required}
+      SHADOW_FANG_DB_PASSWORD: ${SHADOW_FANG_DB_PASSWORD:?required}
     volumes:
       - postgres:/var/lib/postgresql/data
+      - ./postgresql-init.sh:/docker-entrypoint-initdb.d/10-shadow-fang.sh:ro
     healthcheck:
       test: [CMD-SHELL, "pg_isready -U shadow_fang -d shadow_fang"]
       interval: 10s

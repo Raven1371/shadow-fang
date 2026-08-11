@@ -5,5 +5,5 @@ data
 __pycache__
 *.pyc
 build/*
-!build/wheelhouse/
+!build/wheelhouse
 !build/wheelhouse/**
