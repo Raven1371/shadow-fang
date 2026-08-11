@@ -78,6 +78,19 @@ def test_container_build_includes_offline_dependencies_and_migrations() -> None:
         assert boundary in initialization
 
 
+def test_python314_database_driver_pin_is_consistent() -> None:
+    root = Path(__file__).resolve().parents[1]
+    project = (root / "pyproject.toml").read_text(encoding="utf-8")
+    lock = (root / "requirements.lock").read_text(encoding="utf-8").splitlines()
+    inventory = (root / "licenses/DEPENDENCY_LICENSE_INVENTORY.json").read_text(
+        encoding="utf-8"
+    )
+    assert '"psycopg[binary]==3.2.13"' in project
+    assert "psycopg==3.2.13" in lock
+    assert "psycopg-binary==3.2.13" in lock
+    assert inventory.count('"version": "3.2.13"') == 2
+
+
 def test_ci_supplies_every_required_compose_database_setting() -> None:
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github/workflows/linux-ci.yml").read_text(encoding="utf-8")
