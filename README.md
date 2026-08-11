@@ -5,9 +5,10 @@ the Shadow Ecosystem. This `0.3.0.dev0` single-node development baseline uses Fa
 server-rendered Jinja2/HTMX screens, PostgreSQL-backed durable jobs, and a
 protected local evidence filesystem. Frontend assets are bundled locally.
 
-Supported active development targets are Ubuntu 24.04 x64 and Rocky Linux 9 /
-RHEL-compatible x64. Windows integration, packaging, and validation are
-deferred and are not represented as supported.
+Ubuntu 26.04 LTS x86-64 is the primary validated Ubuntu deployment baseline.
+Ubuntu 24.04 is not part of the current validated release baseline. Rocky
+Linux/RHEL-compatible and Windows completion are separate milestones and are
+not implied by Ubuntu readiness.
 
 Shadow Fang monitors and detects. Shadow Claw investigates and validates.
 Shadow Core ensures both applications understand the same evidence. The
