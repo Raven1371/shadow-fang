@@ -76,3 +76,15 @@ def test_container_build_includes_offline_dependencies_and_migrations() -> None:
     assert "chmod 0700 /var/lib/shadow-fang/evidence" in dockerfile
     for boundary in ("NOSUPERUSER", "NOCREATEDB", "NOCREATEROLE", "NOREPLICATION"):
         assert boundary in initialization
+
+
+def test_ci_supplies_every_required_compose_database_setting() -> None:
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github/workflows/linux-ci.yml").read_text(encoding="utf-8")
+    compose_validation = workflow.split("name: Validate production Compose topology", 1)[1]
+    for name in (
+        "SHADOW_FANG_DATABASE_URL",
+        "SHADOW_FANG_DB_ADMIN_PASSWORD",
+        "SHADOW_FANG_DB_PASSWORD",
+    ):
+        assert f"{name}=" in compose_validation

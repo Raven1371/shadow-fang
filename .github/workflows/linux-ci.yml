@@ -84,6 +84,8 @@ jobs:
           printf '%064d' 3 > build/ci-secrets/csrf
           printf '%064d' 4 > build/ci-secrets/bootstrap
           touch build/ci-tls/tls.crt build/ci-tls/tls.key
+          SHADOW_FANG_DATABASE_URL=postgresql+psycopg://shadow_fang:test-only-database-password@postgresql:5432/shadow_fang \
+          SHADOW_FANG_DB_ADMIN_PASSWORD=test-only-admin-password \
           SHADOW_FANG_DB_PASSWORD=test-only-database-password \
           SHADOW_FANG_SIGNING_KEY_FILE="$PWD/build/ci-secrets/signing" \
           SHADOW_FANG_SESSION_SECRET_FILE="$PWD/build/ci-secrets/session" \
