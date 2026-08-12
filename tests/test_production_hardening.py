@@ -58,7 +58,7 @@ def test_compose_assets_preserve_unprivileged_runtime_boundaries() -> None:
     proxy = compose["services"]["reverse-proxy"]
     postgresql = compose["services"]["postgresql"]
     assert fang["user"] == "65532:65532"
-    assert fang["image"] == "shadow-fang:${SHADOW_FANG_IMAGE_TAG:-0.3.0.dev0}"
+    assert fang["image"] == "shadow-fang:${SHADOW_FANG_IMAGE_TAG:-0.3.0rc1}"
     assert fang["tmpfs"] == ["/tmp:size=256m,mode=0700"]
     assert proxy["user"] == "101:101"
     assert proxy["cap_drop"] == ["ALL"] and "cap_add" not in proxy

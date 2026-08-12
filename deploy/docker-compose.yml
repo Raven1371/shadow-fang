@@ -2,7 +2,7 @@ name: shadow-fang
 
 x-fang-service: &fang-service
   build: ..
-  image: shadow-fang:${SHADOW_FANG_IMAGE_TAG:-0.3.0.dev0}
+  image: shadow-fang:${SHADOW_FANG_IMAGE_TAG:-0.3.0rc1}
   restart: on-failure:5
   read_only: true
   user: "65532:65532"
