@@ -33,7 +33,7 @@ def create_app(settings: Settings, factory: sessionmaker[Session], *, create_sch
     initialize_evidence_root(settings.evidence_root, production=settings.production, minimum_free_bytes=1)
     if create_schema:
         Base.metadata.create_all(factory.kw["bind"])
-    app = FastAPI(title="Shadow Fang", version="0.3.0.dev0", docs_url=None if settings.production else "/docs")
+    app = FastAPI(title="Shadow Fang", version="0.3.0-rc1", docs_url=None if settings.production else "/docs")
     package_root = Path(__file__).resolve().parents[1]
     app.mount("/static", StaticFiles(directory=package_root / "static"), name="static")
     templates = Jinja2Templates(directory=package_root / "templates")
@@ -66,7 +66,7 @@ def create_app(settings: Settings, factory: sessionmaker[Session], *, create_sch
                 session.execute(select(1))
         except Exception as exc:
             raise HTTPException(503, "database unavailable") from exc
-        return {"status": "ok", "database": "connected", "version": "0.3.0.dev0"}
+        return {"status": "ok", "database": "connected", "version": "0.3.0-rc1"}
 
     @app.get("/login", response_class=HTMLResponse)
     def login_form(request: Request) -> HTMLResponse:
