@@ -10,7 +10,7 @@ The application binds only to the internal backend network. Nginx terminates own
 
 Precedence is safe built-in defaults, environment configuration, then explicit CLI options. Production requires absolute evidence storage, a dedicated non-superuser PostgreSQL URL, secure cookies, and distinct signing, session, CSRF, and one-time bootstrap values of at least 32 bytes. Every secret supports `NAME_FILE`; secret files must be regular non-symlink files, mode 0600 on Linux, and owned by the Fang runtime UID/GID (`65532:65532` in the Compose topology) so the unprivileged service can read them. Values are never written to diagnostic configuration.
 
-Create the secret files outside the repository, set the path variables shown in `deploy/.env.production.example`, and supply distinct raw `SHADOW_FANG_DB_ADMIN_PASSWORD` and `SHADOW_FANG_DB_PASSWORD` values plus a `SHADOW_FANG_DATABASE_URL` whose application-password component is percent-encoded. The Compose initialization script uses the admin role only to initialize PostgreSQL and creates the application role with `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, and `NOREPLICATION`. Validate `docker compose config`, initialize volumes, run `alembic upgrade head`, then start the API and worker. Use the bootstrap token only for the one-time administrator bootstrap and remove it after use. Rotation requires draining services, replacing one owner-controlled file, restarting, invalidating sessions when session material changes, and validating readiness.
+Create the secret files outside the repository, set the path variables shown in `deploy/.env.production.example`, and supply distinct raw `SHADOW_FANG_DB_ADMIN_PASSWORD` and `SHADOW_FANG_DB_PASSWORD` values plus a `SHADOW_FANG_DATABASE_URL` whose application-password component is percent-encoded. The Compose initialization script uses the admin role only to initialize PostgreSQL and creates the application role with `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, and `NOREPLICATION`. Validate `docker compose config`, initialize volumes, run `alembic upgrade head`, then start the API and worker. Use the bootstrap token only for the one-time administrator bootstrap, then rotate it to a new protected value; the required file must remain present for production startup, while the database prevents a second bootstrap after a user exists. Rotation requires draining services, replacing one owner-controlled file, restarting, invalidating sessions when session material changes, and validating readiness.
 
 ## Evidence storage
 
@@ -28,19 +28,36 @@ Install locally built wheels into `/opt/shadow-fang/venv`, store configuration u
 
 Build the transfer set on an approved, networked Ubuntu 26.04 LTS x86-64
 staging host that matches the disconnected target. Before disconnecting the
-target, install `python3.14-venv` and its operating-system dependencies from
-approved Ubuntu media or an internal mirror and verify `python3 -m venv
---help`. The Shadow transfer set does not replace operating-system packages.
+target, install `python3.14-venv`, Docker Engine, the Compose v2 plugin, and
+Graphviz from approved Ubuntu media or an internal mirror. Graphviz is required
+for Claw SVG/PNG rendering; Core and Fang do not execute it. Verify prerequisites:
 
-For a native Python installation, build Core, Claw, and Fang wheels and use
-Fang's pinned `requirements.lock` to download every dependency into one
-Python 3.14 wheelhouse. Do not mix wheels built for another Python ABI or
-architecture. For the Compose topology, also save the fully built Fang image
-and the exact Nginx and PostgreSQL images referenced by
-`deploy/docker-compose.yml` with `docker save`. Include the Compose file,
-Nginx configuration, PostgreSQL initialization script, this guide, and
-`BACKUP_RESTORE_UPGRADE.md`. Do not put passwords, TLS private keys, bootstrap
-tokens, or other runtime secrets in the transfer set.
+```bash
+python3 --version                 # Python 3.14.x
+python3 -m venv --help
+docker version
+docker compose version
+dot -V
+```
+
+The Shadow transfer set does not replace operating-system packages. For a
+native Python installation, build Core, Claw, and Fang wheels and use Fang's
+pinned `requirements.lock` to download every dependency into one Python 3.14
+wheelhouse. Do not mix wheels built for another Python ABI or architecture.
+
+For Compose, tag the fully built image as `shadow-fang:0.3.0.dev0`, then save it
+with the exact Nginx and PostgreSQL images referenced by the Compose file:
+
+```bash
+docker save --output shadow-transfer/shadow-ecosystem-container-images.tar \
+  shadow-fang:0.3.0.dev0 nginx:1.28.0-alpine postgres:17.6
+```
+
+Include the Compose file, Nginx configuration, PostgreSQL initialization
+script, this guide, and `BACKUP_RESTORE_UPGRADE.md`. Place each product's
+generated CycloneDX JSON SBOM, `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`,
+and `licenses/DEPENDENCY_LICENSE_INVENTORY.json` beside its artifacts. Do not
+put passwords, private keys, bootstrap tokens, or runtime secrets in the set.
 
 Generate a SHA-256 inventory only after the set is complete:
 
@@ -67,23 +84,120 @@ python3 -m venv /opt/shadow-fang/venv
 /opt/shadow-fang/venv/bin/python -m pip check
 ```
 
-For Compose, load the saved images with `docker load`, verify their IDs against
-the staging record, and create fresh owner-controlled secret and TLS files with
-the ownership and modes specified above. Set every variable in
-`.env.production.example`; percent-encode the application password in
-`SHADOW_FANG_DATABASE_URL`. Validate with `docker compose config --quiet`.
-Start PostgreSQL first, run `alembic upgrade head` using the Fang image, and
-only then start the API, worker, and reverse proxy. Validate HTTPS
-`/health/ready`, perform the one-time administrator bootstrap, remove the
-bootstrap material, restart the services, and confirm readiness and persisted
-row counts. Keep external networking disabled throughout installation and
-validation.
+Load the saved images and compare their IDs with the staging record:
+
+```bash
+docker load --input shadow-transfer/shadow-ecosystem-container-images.tar
+docker image inspect shadow-fang:0.3.0.dev0 nginx:1.28.0-alpine postgres:17.6 \
+  --format '{{.RepoTags}} {{.Id}}'
+```
+
+Create fresh owner-controlled secrets on the disconnected host. These commands
+write directly to protected files and do not print their values:
+
+```bash
+sudo install -d -m 0700 -o 65532 -g 65532 /etc/shadow-fang/secrets
+for name in signing-key session-secret csrf-secret bootstrap-token; do
+  openssl rand -hex 32 | sudo install -m 0600 -o 65532 -g 65532 \
+    /dev/stdin "/etc/shadow-fang/secrets/$name"
+done
+sudo install -d -m 0700 -o 101 -g 101 /etc/shadow-fang/tls
+sudo install -m 0644 -o 101 -g 101 OWNER_CERTIFICATE.pem \
+  /etc/shadow-fang/tls/tls.crt
+sudo install -m 0600 -o 101 -g 101 OWNER_PRIVATE_KEY.pem \
+  /etc/shadow-fang/tls/tls.key
+```
+
+Replace `OWNER_*` with approved inputs; never use validation keys in
+production. Generate distinct database passwords with the same protected-file
+discipline. Export the raw admin and application passwords only for Compose;
+percent-encode only the application-password component embedded in
+`SHADOW_FANG_DATABASE_URL`. Never commit a populated `.env` file.
+
+For example, store the database values in an operator-owned directory and load
+them without printing them. The Python command percent-encodes the application
+password rather than modifying the raw initialization value:
+
+```bash
+sudo install -d -m 0700 -o root -g root /etc/shadow-fang/database-secrets
+for name in admin-password application-password; do
+  openssl rand -hex 32 | sudo install -m 0600 -o root -g root \
+    /dev/stdin "/etc/shadow-fang/database-secrets/$name"
+done
+export SHADOW_FANG_DB_ADMIN_PASSWORD="$(sudo cat /etc/shadow-fang/database-secrets/admin-password)"
+export SHADOW_FANG_DB_PASSWORD="$(sudo cat /etc/shadow-fang/database-secrets/application-password)"
+encoded_password="$(DB_PASSWORD="$SHADOW_FANG_DB_PASSWORD" python3 -c \
+  'import os, urllib.parse; print(urllib.parse.quote(os.environ["DB_PASSWORD"], safe=""))')"
+export SHADOW_FANG_DATABASE_URL="postgresql+psycopg://shadow_fang:${encoded_password}@postgresql:5432/shadow_fang"
+```
+
+Copy `.env.production.example` to an owner-controlled path and set its path and
+image-tag variables. Export the three database variables, then run from the
+directory containing the transferred Compose and Nginx files:
+
+```bash
+docker compose --env-file /etc/shadow-fang/deployment.env config --quiet
+docker compose --env-file /etc/shadow-fang/deployment.env up -d postgresql
+docker compose --env-file /etc/shadow-fang/deployment.env run --rm web-api \
+  alembic upgrade head
+docker compose --env-file /etc/shadow-fang/deployment.env up -d \
+  web-api worker reverse-proxy
+curl --fail --show-error --silent --cacert OWNER_CA.pem \
+  https://127.0.0.1/health/ready
+```
+
+Perform the one-time administrator bootstrap from a protected interactive
+shell, using a unique password supplied by the owner rather than this example:
+
+```bash
+read -r -s -p 'Initial administrator password: ' OWNER_PASSWORD; echo
+BOOTSTRAP_TOKEN="$(sudo cat /etc/shadow-fang/secrets/bootstrap-token)"
+docker compose --env-file /etc/shadow-fang/deployment.env run --rm web-api \
+  shadow-fang bootstrap-admin --username OWNER_USERNAME \
+  --password "$OWNER_PASSWORD" --token "$BOOTSTRAP_TOKEN"
+unset OWNER_PASSWORD BOOTSTRAP_TOKEN
+```
+
+Test authentication and the assigned RBAC, then rotate the bootstrap token to a
+new protected value. Keep the required file mounted for future startup; the
+database rejects another bootstrap after a user exists. For a normal
+application-consistent shutdown, stop new ingestion, drain the worker, take the
+coordinated backup, then run:
+
+```bash
+docker compose --env-file /etc/shadow-fang/deployment.env stop \
+  reverse-proxy web-api worker postgresql
+```
+
+Start in the order shown above. After restart, require readiness, authentication,
+worker processing, unchanged migration head, persisted row counts, and
+evidence-hash verification. Keep external networking disabled.
 
 Before acceptance, perform the coordinated backup and empty-target restore in
 `BACKUP_RESTORE_UPGRADE.md`. Retain the verified transfer inventory, image IDs,
 source commit IDs, migration head, SBOMs, and backup hashes with the operator's
 release record. A checksum failure, missing wheel or image, attempted index
 access, migration failure, or restore mismatch blocks installation.
+
+## Closed-network maintenance and troubleshooting
+
+Never run `pip install --upgrade`, `docker pull`, or an update command on the
+disconnected host. Build a replacement immutable set on the approved staging
+host from reviewed commits and updated pinned locks. Regenerate wheels, images,
+SBOMs, license inventories, image IDs, and `SHA256SUMS`; validate on a matching
+disconnected test host; then transfer it. Retain the previous verified set and
+coordinated pre-upgrade backup until upgrade and recovery checks pass.
+
+If installation fails, stop rather than enabling networking. A checksum error
+means invalid media or content. A missing distribution usually means a wrong
+Python ABI or architecture. An image pull attempt means a tag is absent from
+the archive. A rejected database URL commonly means its password was not
+percent-encoded. A worker restarting before tables exist means migrations were
+not applied before startup. For TLS failures, verify chain, hostname, expiry,
+key match, UID/GID, and modes. Diagnose with `docker compose ps`, bounded logs,
+`/health`, `/health/ready`, `alembic current`, and `alembic heads` without
+printing secrets. Recovery and the no-direct-rollback boundary are defined in
+`BACKUP_RESTORE_UPGRADE.md`.
 
 ## Observability
 
