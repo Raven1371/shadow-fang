@@ -92,6 +92,24 @@ def test_python314_database_driver_pin_is_consistent() -> None:
     assert inventory.count('"version": "3.2.13"') == 2
 
 
+def test_rc_dependency_sources_and_versions_are_immutable_and_consistent() -> None:
+    root = Path(__file__).resolve().parents[1]
+    project = (root / "pyproject.toml").read_text(encoding="utf-8")
+    lock = (root / "requirements.lock").read_text(encoding="utf-8").splitlines()
+    inventory = (root / "licenses/DEPENDENCY_LICENSE_INVENTORY.json").read_text(
+        encoding="utf-8"
+    )
+    workflow = (root / ".github/workflows/linux-ci.yml").read_text(encoding="utf-8")
+    assert '"shadow-core>=0.3.0rc1,<0.4"' in project
+    assert '"nmap-flow-analyzer>=1.6.0rc1,<1.7"' in project
+    assert "shadow-core==0.3.0rc1" in lock
+    assert "nmap-flow-analyzer==1.6.0rc1" in lock
+    assert '"Shadow Core", "version": "0.3.0-rc1"' in inventory
+    assert '"nmap-flow-analyzer", "version": "1.6.0-rc1"' in inventory
+    assert workflow.count("e86440a1e1af2b1aaf62ded3cdc35bf656c8796f") == 2
+    assert workflow.count("7cd1aec304a19dd5665f2f0f1b2442b8c2262a7a") == 2
+
+
 def test_ci_supplies_every_required_compose_database_setting() -> None:
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github/workflows/linux-ci.yml").read_text(encoding="utf-8")
