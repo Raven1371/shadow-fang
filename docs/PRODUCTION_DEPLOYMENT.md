@@ -173,8 +173,11 @@ Start in the order shown above. After restart, require readiness, authentication
 worker processing, unchanged migration head, persisted row counts, and
 evidence-hash verification. Keep external networking disabled.
 
-Before acceptance, perform the coordinated backup and empty-target restore in
-`BACKUP_RESTORE_UPGRADE.md`. Retain the verified transfer inventory, image IDs,
+Before acceptance, perform the coordinated backup and clean-target restore in
+`BACKUP_RESTORE_UPGRADE.md`. The PostgreSQL administrator must create the
+target database with `--owner=shadow_fang` and restore with
+`pg_restore --role=shadow_fang`; restoring as the administrator without that
+role switch leaves application tables inaccessible. Retain the verified transfer inventory, image IDs,
 source commit IDs, migration head, SBOMs, and backup hashes with the operator's
 release record. A checksum failure, missing wheel or image, attempted index
 access, migration failure, or restore mismatch blocks installation.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -30,8 +31,20 @@ def postgresql_backup_command(database_url: str, destination: Path) -> list[str]
     return ["pg_dump", "--format=custom", "--no-owner", "--no-privileges", "--dbname", database_url, "--file", str(destination)]
 
 
-def postgresql_restore_command(database_url: str, source: Path) -> list[str]:
-    return ["pg_restore", "--exit-on-error", "--clean", "--if-exists", "--no-owner", "--no-privileges", "--dbname", database_url, str(source)]
+def postgresql_restore_command(
+    database_url: str,
+    source: Path,
+    *,
+    application_role: str = "shadow_fang",
+) -> list[str]:
+    """Build a restore command that assigns restored objects to the app role."""
+    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", application_role) is None:
+        raise ValueError("application role must be a PostgreSQL identifier")
+    return [
+        "pg_restore", "--exit-on-error", "--clean", "--if-exists",
+        "--no-owner", "--no-privileges", f"--role={application_role}",
+        "--dbname", database_url, str(source),
+    ]
 
 
 def run_postgresql_command(command: list[str], *, timeout_seconds: int = 3600) -> None:
