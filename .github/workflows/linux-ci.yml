@@ -16,11 +16,11 @@ jobs:
         image: postgres:17.6
         env:
           POSTGRES_DB: shadow_fang_test
-          POSTGRES_USER: shadow_fang
-          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_USER: shadow_fang_admin
+          POSTGRES_PASSWORD: test-only-admin-password
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U shadow_fang -d shadow_fang_test"
+          --health-cmd "pg_isready -U shadow_fang_admin -d shadow_fang_test"
           --health-interval 10s --health-timeout 5s --health-retries 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -47,28 +47,52 @@ jobs:
       - run: python -m pip install build/claw-wheel/nmap_flow_analyzer-1.6.0rc1-py3-none-any.whl
       - run: python -m pip install --requirement requirements-dev.lock
       - run: python -m pip install --no-deps .
+      - name: Create non-superuser application role and assign database ownership
+        env:
+          PGPASSWORD: test-only-admin-password
+        run: |
+          psql -h localhost -U shadow_fang_admin -d shadow_fang_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE shadow_fang LOGIN PASSWORD 'test-only-application-password'
+            NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+          ALTER DATABASE shadow_fang_test OWNER TO shadow_fang;
+          SQL
       - run: python -m ruff check src tests migrations
       - run: python -m mypy
       - run: python -m pytest -q
         env:
-          SHADOW_FANG_TEST_POSTGRES_URL: postgresql+psycopg://shadow_fang:test-only-password@localhost:5432/shadow_fang_test
+          SHADOW_FANG_TEST_POSTGRES_URL: postgresql+psycopg://shadow_fang:test-only-application-password@localhost:5432/shadow_fang_test
       - run: alembic upgrade head
         env:
-          SHADOW_FANG_DATABASE_URL: postgresql+psycopg://shadow_fang:test-only-password@localhost:5432/shadow_fang_test
+          SHADOW_FANG_DATABASE_URL: postgresql+psycopg://shadow_fang:test-only-application-password@localhost:5432/shadow_fang_test
       - name: PostgreSQL logical backup and empty-database restore
         env:
-          PGPASSWORD: test-only-password
+          PGPASSWORD: test-only-admin-password
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail https://www.postgresql.org/media/keys/ACCC4CF8.asc
           sudo sh -c 'echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
           sudo apt-get update
           sudo apt-get install -y postgresql-client-17
-          pg_dump --format=custom --no-owner --no-privileges -h localhost -U shadow_fang -d shadow_fang_test -f build/shadow-fang.dump
-          createdb -h localhost -U shadow_fang shadow_fang_restore
-          pg_restore --exit-on-error --no-owner --no-privileges -h localhost -U shadow_fang -d shadow_fang_restore build/shadow-fang.dump
-          test "$(psql -At -h localhost -U shadow_fang -d shadow_fang_restore -c 'select count(*) from alembic_version')" = "1"
-          test "$(psql -At -h localhost -U shadow_fang -d shadow_fang_restore -c 'select version_num from alembic_version')" = "0002_streaming_ingestion"
+          pg_dump --format=custom --no-owner --no-privileges -h localhost -U shadow_fang_admin -d shadow_fang_test -f build/shadow-fang.dump
+          createdb --owner=shadow_fang -h localhost -U shadow_fang_admin shadow_fang_restore
+          pg_restore --role=shadow_fang --exit-on-error --no-owner --no-privileges -h localhost -U shadow_fang_admin -d shadow_fang_restore build/shadow-fang.dump
+          psql -At -h localhost -U shadow_fang_admin -d shadow_fang_restore \
+            -c "select pg_get_userbyid(datdba) from pg_database where datname = 'shadow_fang_restore'" \
+            | grep -qx shadow_fang
+          psql -At -h localhost -U shadow_fang_admin -d shadow_fang_restore \
+            -c "select count(*) from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace and pg_get_userbyid(relowner) <> 'shadow_fang'" \
+            | grep -qx 0
+          test "$(PGPASSWORD=test-only-application-password psql -At -h localhost -U shadow_fang -d shadow_fang_restore -c 'select version_num from alembic_version')" = "0002_streaming_ingestion"
+          PGPASSWORD=test-only-application-password psql -h localhost -U shadow_fang -d shadow_fang_restore -v ON_ERROR_STOP=1 <<'SQL'
+          SELECT count(*) FROM users;
+          INSERT INTO collectors (id, name, kind, enabled, config, tenant_id)
+            VALUES ('restore-ci', 'Restore CI', 'synthetic', true, '{}', 'default');
+          UPDATE collectors SET name = 'Restore CI verified' WHERE id = 'restore-ci';
+          DELETE FROM collectors WHERE id = 'restore-ci';
+          SQL
+          psql -At -h localhost -U shadow_fang_admin -d postgres \
+            -c "select rolsuper||':'||rolcreatedb||':'||rolcreaterole||':'||rolreplication from pg_roles where rolname = 'shadow_fang'" \
+            | grep -qx false:false:false:false
       - run: python -m build
       - run: python -m pip check
       - run: python scripts/generate-sbom.py --lock requirements.lock --component shadow-fang --version 0.3.0-rc1 --output build/shadow-fang.cdx.json

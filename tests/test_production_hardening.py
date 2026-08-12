@@ -140,3 +140,12 @@ def test_closed_network_runbook_covers_required_operator_gates() -> None:
         "required file must remain present",
     ):
         assert required in guide
+
+
+def test_restore_runbook_preserves_application_role_ownership() -> None:
+    root = Path(__file__).resolve().parents[1]
+    runbook = (root / "docs/BACKUP_RESTORE_UPGRADE.md").read_text(encoding="utf-8")
+    assert "createdb --owner=shadow_fang" in runbook
+    assert "pg_restore --role=shadow_fang" in runbook
+    for boundary in ("NOSUPERUSER", "NOCREATEDB", "NOCREATEROLE", "NOREPLICATION"):
+        assert boundary in runbook

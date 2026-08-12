@@ -12,7 +12,38 @@ This is application-consistent only while ingestion remains quiesced. It has no 
 
 ## Restore exercise
 
-Restore only into an empty database and empty evidence target. Run `pg_restore --exit-on-error --clean --if-exists --no-owner --no-privileges`, restore files, validate every hash, run Alembic/version checks, compare deterministic row counts for users, roles, batches, raw evidence, events, alerts, cases, jobs, holds, and audit records, then check every database storage path against the manifest. Authenticate, export a restored case, validate it with Core, and safely import it with Claw before accepting the restore.
+Restore only into a freshly created database and an empty evidence target. The
+PostgreSQL administrative role creates the target database, but the target and
+every restored application object must be owned by the non-superuser
+`shadow_fang` application role. Keep that role `NOSUPERUSER`, `NOCREATEDB`,
+`NOCREATEROLE`, and `NOREPLICATION`; ownership of Fang's own database and
+objects does not require broader cluster privileges.
+
+Run the administrative commands from a protected operator shell with libpq
+credentials supplied through a protected password file or environment. Do not
+put a password in these commands. `shadow_fang_admin` executes both commands;
+`--owner=shadow_fang` assigns the fresh database to the application role, and
+`--role=shadow_fang` causes the restoring administrative session to create all
+restored objects as that role:
+
+```bash
+createdb --owner=shadow_fang --username=shadow_fang_admin \
+  --host=postgresql shadow_fang_restore
+pg_restore --role=shadow_fang --username=shadow_fang_admin \
+  --host=postgresql --dbname=shadow_fang_restore --exit-on-error \
+  --clean --if-exists --no-owner --no-privileges database.dump
+```
+
+Do not omit either ownership option or restore as the administrative role
+without `--role`: doing so makes tables such as `users` inaccessible to the
+application role. Confirm database and table ownership, connect as
+`shadow_fang`, exercise normal SELECT/INSERT/UPDATE operations, and recheck the
+role attributes before accepting recovery. Then restore files, validate every
+hash, run Alembic/version checks, compare deterministic row counts for users,
+roles, batches, raw evidence, events, alerts, cases, jobs, holds, and audit
+records, and check every database storage path against the manifest.
+Authenticate, export a restored case, validate it with Core, and safely import
+it with Claw before accepting the restore.
 
 Any missing file, hash mismatch, migration mismatch, omitted quarantine/hold, or database/file disagreement fails recovery. Keep processing stopped and restore the previous verified coordinated set.
 
