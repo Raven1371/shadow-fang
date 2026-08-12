@@ -1,5 +1,5 @@
 {
-  "generated_for": "shadow-fang 0.3.0rc1",
+  "generated_for": "shadow-fang 0.3.0-rc1",
   "dependencies": [
     {"name": "alembic", "version": "1.16.4", "license": "MIT", "scope": "runtime"},
     {"name": "annotated-types", "version": "0.8.0", "license": "MIT", "scope": "runtime"},

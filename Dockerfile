@@ -1,7 +1,7 @@
 FROM python:3.12.11-slim
 
 COPY build/wheelhouse /wheelhouse
-RUN python -m pip install --no-cache-dir --no-index --find-links /wheelhouse shadow-fang==0.3.0rc1 \
+RUN python -m pip install --no-cache-dir --no-index --find-links /wheelhouse shadow-fang==0.3.0-rc1 \
     && rm -rf /wheelhouse
 COPY alembic.ini /opt/shadow-fang/alembic.ini
 COPY migrations /opt/shadow-fang/migrations
