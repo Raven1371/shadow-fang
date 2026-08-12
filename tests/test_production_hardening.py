@@ -107,7 +107,7 @@ def test_rc_dependency_sources_and_versions_are_immutable_and_consistent() -> No
     assert '"Shadow Core", "version": "0.3.0-rc1"' in inventory
     assert '"nmap-flow-analyzer", "version": "1.6.0-rc1"' in inventory
     assert workflow.count("e86440a1e1af2b1aaf62ded3cdc35bf656c8796f") == 2
-    assert workflow.count("7cd1aec304a19dd5665f2f0f1b2442b8c2262a7a") == 2
+    assert workflow.count("418ee0dfebe4db540647e665ab70d2fdeed3fe0a") == 2
 
 
 def test_ci_supplies_every_required_compose_database_setting() -> None:
