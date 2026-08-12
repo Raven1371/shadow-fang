@@ -76,8 +76,12 @@ jobs:
           pg_dump --format=custom --no-owner --no-privileges -h localhost -U shadow_fang_admin -d shadow_fang_test -f build/shadow-fang.dump
           createdb --owner=shadow_fang -h localhost -U shadow_fang_admin shadow_fang_restore
           pg_restore --role=shadow_fang --exit-on-error --no-owner --no-privileges -h localhost -U shadow_fang_admin -d shadow_fang_restore build/shadow-fang.dump
-          test "$(psql -At -h localhost -U shadow_fang_admin -d shadow_fang_restore -c \"select pg_get_userbyid(datdba) from pg_database where datname = 'shadow_fang_restore'\")" = "shadow_fang"
-          test "$(psql -At -h localhost -U shadow_fang_admin -d shadow_fang_restore -c \"select count(*) from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace and pg_get_userbyid(relowner) <> 'shadow_fang'\")" = "0"
+          psql -At -h localhost -U shadow_fang_admin -d shadow_fang_restore \
+            -c "select pg_get_userbyid(datdba) from pg_database where datname = 'shadow_fang_restore'" \
+            | grep -qx shadow_fang
+          psql -At -h localhost -U shadow_fang_admin -d shadow_fang_restore \
+            -c "select count(*) from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace and pg_get_userbyid(relowner) <> 'shadow_fang'" \
+            | grep -qx 0
           test "$(PGPASSWORD=test-only-application-password psql -At -h localhost -U shadow_fang -d shadow_fang_restore -c 'select version_num from alembic_version')" = "0002_streaming_ingestion"
           PGPASSWORD=test-only-application-password psql -h localhost -U shadow_fang -d shadow_fang_restore -v ON_ERROR_STOP=1 <<'SQL'
           SELECT count(*) FROM users;
@@ -86,7 +90,9 @@ jobs:
           UPDATE collectors SET name = 'Restore CI verified' WHERE id = 'restore-ci';
           DELETE FROM collectors WHERE id = 'restore-ci';
           SQL
-          test "$(psql -At -h localhost -U shadow_fang_admin -d postgres -c \"select rolsuper||':'||rolcreatedb||':'||rolcreaterole||':'||rolreplication from pg_roles where rolname = 'shadow_fang'\")" = "false:false:false:false"
+          psql -At -h localhost -U shadow_fang_admin -d postgres \
+            -c "select rolsuper||':'||rolcreatedb||':'||rolcreaterole||':'||rolreplication from pg_roles where rolname = 'shadow_fang'" \
+            | grep -qx false:false:false:false
       - run: python -m build
       - run: python -m pip check
       - run: python scripts/generate-sbom.py --lock requirements.lock --component shadow-fang --version 0.3.0-rc1 --output build/shadow-fang.cdx.json
