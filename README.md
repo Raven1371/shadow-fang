@@ -1,7 +1,7 @@
 # Shadow Fang™
 
 Shadow Fang is the Linux-first continuous monitoring and detection product in
-the Shadow Ecosystem. This `0.3.0-rc1` single-node release candidate uses FastAPI,
+the Shadow Ecosystem. This `0.3.0` single-node stable release uses FastAPI,
 server-rendered Jinja2/HTMX screens, PostgreSQL-backed durable jobs, and a
 protected local evidence filesystem. Frontend assets are bundled locally.
 
@@ -15,7 +15,7 @@ Shadow Core ensures both applications understand the same evidence. The
 software recommends; the human decides and implements. Fang never performs
 automatic security enforcement.
 
-Release candidate `0.3.0-rc1` retains durable, bounded PCAP, PCAPNG, and
+Stable release `0.3.0` retains durable, bounded PCAP, PCAPNG, and
 Suricata EVE ingestion using Claw's narrow reusable adapter library and adds
 Linux deployment, secret, storage, recovery, retention, isolation, and
 supply-chain hardening. Raw files

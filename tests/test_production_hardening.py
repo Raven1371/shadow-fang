@@ -58,7 +58,7 @@ def test_compose_assets_preserve_unprivileged_runtime_boundaries() -> None:
     proxy = compose["services"]["reverse-proxy"]
     postgresql = compose["services"]["postgresql"]
     assert fang["user"] == "65532:65532"
-    assert fang["image"] == "shadow-fang:${SHADOW_FANG_IMAGE_TAG:-0.3.0-rc1}"
+    assert fang["image"] == "shadow-fang:${SHADOW_FANG_IMAGE_TAG:-0.3.0}"
     assert fang["tmpfs"] == ["/tmp:size=256m,mode=0700"]
     assert proxy["user"] == "101:101"
     assert proxy["cap_drop"] == ["ALL"] and "cap_add" not in proxy
@@ -92,7 +92,7 @@ def test_python314_database_driver_pin_is_consistent() -> None:
     assert inventory.count('"version": "3.2.13"') == 2
 
 
-def test_rc_dependency_sources_and_versions_are_immutable_and_consistent() -> None:
+def test_stable_dependency_sources_and_versions_are_immutable_and_consistent() -> None:
     root = Path(__file__).resolve().parents[1]
     project = (root / "pyproject.toml").read_text(encoding="utf-8")
     lock = (root / "requirements.lock").read_text(encoding="utf-8").splitlines()
@@ -100,14 +100,14 @@ def test_rc_dependency_sources_and_versions_are_immutable_and_consistent() -> No
         encoding="utf-8"
     )
     workflow = (root / ".github/workflows/linux-ci.yml").read_text(encoding="utf-8")
-    assert '"shadow-core>=0.3.0rc1,<0.4"' in project
-    assert '"nmap-flow-analyzer>=1.6.0rc1,<1.7"' in project
-    assert "shadow-core==0.3.0rc1" in lock
-    assert "nmap-flow-analyzer==1.6.0rc1" in lock
-    assert '"Shadow Core", "version": "0.3.0-rc1"' in inventory
-    assert '"nmap-flow-analyzer", "version": "1.6.0-rc1"' in inventory
-    assert workflow.count("e86440a1e1af2b1aaf62ded3cdc35bf656c8796f") == 2
-    assert workflow.count("418ee0dfebe4db540647e665ab70d2fdeed3fe0a") == 2
+    assert '"shadow-core>=0.3.0,<0.4"' in project
+    assert '"nmap-flow-analyzer>=1.6.0,<1.7"' in project
+    assert "shadow-core==0.3.0" in lock
+    assert "nmap-flow-analyzer==1.6.0" in lock
+    assert '"Shadow Core", "version": "0.3.0"' in inventory
+    assert '"nmap-flow-analyzer", "version": "1.6.0"' in inventory
+    assert workflow.count("7e08b5723bb4ce8d7c149635a38eab474ca17284") == 2
+    assert workflow.count("7c9a0e27ab0f256f2822e8c9c3202eeb7cc54386") == 2
 
 
 def test_ci_supplies_every_required_compose_database_setting() -> None:
