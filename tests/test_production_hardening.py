@@ -1,7 +1,9 @@
+import re
 from pathlib import Path
 
 import pytest
 import yaml
+from packaging.version import Version
 
 from shadow_fang.config import Settings
 from shadow_fang.storage import atomic_publish, contained_path, initialize_evidence_root
@@ -110,6 +112,10 @@ def test_rc2_version_is_consistent_across_current_release_inputs() -> None:
         "api": (root / "src/shadow_fang/api/app.py").read_text(encoding="utf-8"),
         "container": (root / "Dockerfile").read_text(encoding="utf-8"),
         "compose": (root / "deploy/docker-compose.yml").read_text(encoding="utf-8"),
+        "production_environment": (
+            root / "deploy/.env.production.example"
+        ).read_text(encoding="utf-8"),
+        "release_notes": (root / "README.md").read_text(encoding="utf-8"),
         "wheelhouse": (root / "scripts/build-offline-wheelhouse.sh").read_text(
             encoding="utf-8"
         ),
@@ -118,10 +124,39 @@ def test_rc2_version_is_consistent_across_current_release_inputs() -> None:
         ),
         "workflow": (root / ".github/workflows/linux-ci.yml").read_text(encoding="utf-8"),
     }
-    for name in ("project", "package", "api", "compose", "inventory", "workflow"):
+    for name in (
+        "project", "package", "api", "compose", "production_environment",
+        "release_notes", "inventory", "workflow",
+    ):
         assert "0.3.0-rc2" in current_inputs[name]
     for name in ("container", "wheelhouse"):
         assert "0.3.0rc2" in current_inputs[name]
+
+
+def test_production_image_inputs_derive_from_current_release_version() -> None:
+    root = Path(__file__).resolve().parents[1]
+    project = (root / "pyproject.toml").read_text(encoding="utf-8")
+    human_version = re.search(r'^version = "([^"]+)"$', project, re.MULTILINE)
+    assert human_version is not None
+    release_version = human_version.group(1)
+    assert Version(release_version).public == "0.3.0rc2"
+
+    compose = yaml.safe_load((root / "deploy/docker-compose.yml").read_text(encoding="utf-8"))
+    compose_image = compose["x-fang-service"]["image"]
+    expected_image = f"shadow-fang:${{SHADOW_FANG_IMAGE_TAG:-{release_version}}}"
+    assert compose_image == expected_image
+
+    environment = dict(
+        line.split("=", 1)
+        for line in (root / "deploy/.env.production.example").read_text(
+            encoding="utf-8"
+        ).splitlines()
+        if line and not line.startswith("#")
+    )
+    assert environment["SHADOW_FANG_IMAGE_TAG"] == release_version
+    assert f"shadow-fang:{environment['SHADOW_FANG_IMAGE_TAG']}" == (
+        f"shadow-fang:{release_version}"
+    )
 
 
 def test_python314_database_driver_pin_is_consistent() -> None:
