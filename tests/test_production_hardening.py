@@ -58,7 +58,7 @@ def test_compose_assets_preserve_unprivileged_runtime_boundaries() -> None:
     proxy = compose["services"]["reverse-proxy"]
     postgresql = compose["services"]["postgresql"]
     assert fang["user"] == "65532:65532"
-    assert fang["image"] == "shadow-fang:${SHADOW_FANG_IMAGE_TAG:-0.3.0}"
+    assert fang["image"] == "shadow-fang:${SHADOW_FANG_IMAGE_TAG:-0.3.0-rc2}"
     assert fang["tmpfs"] == ["/tmp:size=256m,mode=0700"]
     assert proxy["user"] == "101:101"
     assert proxy["cap_drop"] == ["ALL"] and "cap_add" not in proxy
@@ -77,6 +77,51 @@ def test_container_build_includes_offline_dependencies_and_migrations() -> None:
     assert "chmod 0700 /var/lib/shadow-fang/evidence" in dockerfile
     for boundary in ("NOSUPERUSER", "NOCREATEDB", "NOCREATEROLE", "NOREPLICATION"):
         assert boundary in initialization
+    assert 'ALTER DATABASE :"database_name" OWNER TO shadow_fang' in initialization
+    assert '--set=database_name="$POSTGRES_DB"' in initialization
+
+
+def test_fresh_database_ownership_regression_is_executed_by_ci() -> None:
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github/workflows/linux-ci.yml").read_text(encoding="utf-8")
+    validator = (root / "scripts/validate-fresh-database-ownership.sh").read_text(
+        encoding="utf-8"
+    )
+    assert "validate-fresh-database-ownership.sh" in workflow
+    for expected in (
+        "pg_get_userbyid(datdba)",
+        "pg_get_userbyid(relowner)",
+        "false:false:false:false",
+        "SELECT count(*) FROM users",
+        "INSERT INTO collectors",
+        "UPDATE collectors",
+        "bootstrap-admin",
+        "web-api worker",
+        "VALIDATION_PASSWORD",
+    ):
+        assert expected in validator
+
+
+def test_rc2_version_is_consistent_across_current_release_inputs() -> None:
+    root = Path(__file__).resolve().parents[1]
+    current_inputs = {
+        "project": (root / "pyproject.toml").read_text(encoding="utf-8"),
+        "package": (root / "src/shadow_fang/__init__.py").read_text(encoding="utf-8"),
+        "api": (root / "src/shadow_fang/api/app.py").read_text(encoding="utf-8"),
+        "container": (root / "Dockerfile").read_text(encoding="utf-8"),
+        "compose": (root / "deploy/docker-compose.yml").read_text(encoding="utf-8"),
+        "wheelhouse": (root / "scripts/build-offline-wheelhouse.sh").read_text(
+            encoding="utf-8"
+        ),
+        "inventory": (root / "licenses/DEPENDENCY_LICENSE_INVENTORY.json").read_text(
+            encoding="utf-8"
+        ),
+        "workflow": (root / ".github/workflows/linux-ci.yml").read_text(encoding="utf-8"),
+    }
+    for name in ("project", "package", "api", "compose", "inventory", "workflow"):
+        assert "0.3.0-rc2" in current_inputs[name]
+    for name in ("container", "wheelhouse"):
+        assert "0.3.0rc2" in current_inputs[name]
 
 
 def test_python314_database_driver_pin_is_consistent() -> None:

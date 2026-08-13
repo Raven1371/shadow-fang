@@ -47,6 +47,18 @@ it with Claw before accepting the restore.
 
 Any missing file, hash mismatch, migration mismatch, omitted quarantine/hold, or database/file disagreement fails recovery. Keep processing stopped and restore the previous verified coordinated set.
 
+## Fresh database ownership lifecycle
+
+On an empty PostgreSQL data volume, the container entrypoint creates the
+configured database as `shadow_fang_admin` and then runs
+`deploy/postgresql-init.sh`. That one-time initialization creates the
+least-privileged `shadow_fang` login and deterministically transfers the
+configured database to it before migrations create application objects. Thus
+the database and new application objects share the documented application
+ownership model. PostgreSQL runs files in `/docker-entrypoint-initdb.d` only
+while initializing an empty data directory; ordinary starts with an existing
+volume do not repeat the ownership transfer or reset ownership.
+
 ## Upgrade and rollback
 
 Upgrade sequence: preflight compatibility and capacity; coordinated backup; drain; install local Core 0.3, Claw 1.6, and Fang 0.3 artifacts; apply transactional migrations; run liveness/readiness, authentication, worker, and Shadow Evidence 0.1.0 checks; then resume. Record every step.

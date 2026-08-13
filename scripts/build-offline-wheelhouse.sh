@@ -12,5 +12,5 @@ mkdir -p "$wheelhouse"
 "$python_bin" -m build --wheel "$claw_source" --outdir "$wheelhouse"
 "$python_bin" -m build --wheel . --outdir "$wheelhouse"
 "$python_bin" -m pip wheel --requirement requirements.lock --find-links "$wheelhouse" --wheel-dir "$wheelhouse"
-"$python_bin" -m pip install --dry-run --no-index --find-links "$wheelhouse" shadow-fang==0.3.0
+"$python_bin" -m pip install --dry-run --no-index --find-links "$wheelhouse" shadow-fang==0.3.0rc2
 echo "Offline wheelhouse validated at $wheelhouse"

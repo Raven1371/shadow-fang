@@ -95,7 +95,7 @@ jobs:
             | grep -qx false:false:false:false
       - run: python -m build
       - run: python -m pip check
-      - run: python scripts/generate-sbom.py --lock requirements.lock --component shadow-fang --version 0.3.0 --output build/shadow-fang.cdx.json
+      - run: python scripts/generate-sbom.py --lock requirements.lock --component shadow-fang --version 0.3.0-rc2 --output build/shadow-fang.cdx.json
       - name: Build and validate offline deployment wheelhouse
         run: |
           bash scripts/build-offline-wheelhouse.sh shadow-core shadow-claw
@@ -108,6 +108,8 @@ jobs:
           printf '%064d' 3 > build/ci-secrets/csrf
           printf '%064d' 4 > build/ci-secrets/bootstrap
           touch build/ci-tls/tls.crt build/ci-tls/tls.key
+          chmod 0600 build/ci-secrets/*
+          sudo chown 65532:65532 build/ci-secrets/*
           SHADOW_FANG_DATABASE_URL=postgresql+psycopg://shadow_fang:test-only-database-password@postgresql:5432/shadow_fang \
           SHADOW_FANG_DB_ADMIN_PASSWORD=test-only-admin-password \
           SHADOW_FANG_DB_PASSWORD=test-only-database-password \
@@ -117,6 +119,20 @@ jobs:
           SHADOW_FANG_BOOTSTRAP_TOKEN_FILE="$PWD/build/ci-secrets/bootstrap" \
           SHADOW_FANG_TLS_DIRECTORY="$PWD/build/ci-tls" \
           docker compose -f deploy/docker-compose.yml config --quiet
+      - name: Validate genuinely fresh Compose database ownership
+        run: |
+          db_admin_password="$(openssl rand -hex 32)"
+          db_password="$(openssl rand -hex 32)"
+          SHADOW_FANG_IMAGE_TAG=ci \
+          SHADOW_FANG_DATABASE_URL="postgresql+psycopg://shadow_fang:${db_password}@postgresql:5432/shadow_fang" \
+          SHADOW_FANG_DB_ADMIN_PASSWORD="$db_admin_password" \
+          SHADOW_FANG_DB_PASSWORD="$db_password" \
+          SHADOW_FANG_SIGNING_KEY_FILE="$PWD/build/ci-secrets/signing" \
+          SHADOW_FANG_SESSION_SECRET_FILE="$PWD/build/ci-secrets/session" \
+          SHADOW_FANG_CSRF_SECRET_FILE="$PWD/build/ci-secrets/csrf" \
+          SHADOW_FANG_BOOTSTRAP_TOKEN_FILE="$PWD/build/ci-secrets/bootstrap" \
+          SHADOW_FANG_TLS_DIRECTORY="$PWD/build/ci-tls" \
+          bash scripts/validate-fresh-database-ownership.sh shadow-fang-ci-fresh
 
   rocky:
     runs-on: ubuntu-24.04
@@ -145,4 +161,4 @@ jobs:
       - run: python3.11 -m pip install --no-deps .
       - run: python3.11 -m pytest -q -m "not postgresql"
       - run: python3.11 -m build
-      - run: python3.11 scripts/generate-sbom.py --lock requirements.lock --component shadow-fang --version 0.3.0 --output build/shadow-fang.cdx.json
+      - run: python3.11 scripts/generate-sbom.py --lock requirements.lock --component shadow-fang --version 0.3.0-rc2 --output build/shadow-fang.cdx.json
