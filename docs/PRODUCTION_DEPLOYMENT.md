@@ -45,12 +45,12 @@ native Python installation, build Core, Claw, and Fang wheels and use Fang's
 pinned `requirements.lock` to download every dependency into one Python 3.14
 wheelhouse. Do not mix wheels built for another Python ABI or architecture.
 
-For Compose, tag the fully built image as `shadow-fang:0.3.0-rc2`, then save it
+For Compose, tag the fully built image as `shadow-fang:0.3.0`, then save it
 with the exact Nginx and PostgreSQL images referenced by the Compose file:
 
 ```bash
 docker save --output shadow-transfer/shadow-ecosystem-container-images.tar \
-  shadow-fang:0.3.0-rc2 nginx:1.28.0-alpine postgres:17.6
+  shadow-fang:0.3.0 nginx:1.28.0-alpine postgres:17.6
 ```
 
 Include the Compose file, Nginx configuration, PostgreSQL initialization
@@ -80,7 +80,7 @@ python3 -m venv /opt/shadow-fang/venv
 /opt/shadow-fang/venv/bin/python -m pip install \
   --no-index --find-links shadow-transfer/python314-wheelhouse \
   shadow-core==0.3.0 nmap-flow-analyzer==1.6.0 \
-  shadow-fang==0.3.0rc2
+  shadow-fang==0.3.0
 /opt/shadow-fang/venv/bin/python -m pip check
 ```
 
@@ -88,7 +88,7 @@ Load the saved images and compare their IDs with the staging record:
 
 ```bash
 docker load --input shadow-transfer/shadow-ecosystem-container-images.tar
-docker image inspect shadow-fang:0.3.0-rc2 nginx:1.28.0-alpine postgres:17.6 \
+docker image inspect shadow-fang:0.3.0 nginx:1.28.0-alpine postgres:17.6 \
   --format '{{.RepoTags}} {{.Id}}'
 ```
 

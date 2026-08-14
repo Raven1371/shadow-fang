@@ -95,7 +95,7 @@ jobs:
             | grep -qx false:false:false:false
       - run: python -m build
       - run: python -m pip check
-      - run: python scripts/generate-sbom.py --lock requirements.lock --component shadow-fang --version 0.3.0-rc2 --output build/shadow-fang.cdx.json
+      - run: python scripts/generate-sbom.py --lock requirements.lock --component shadow-fang --version 0.3.0 --output build/shadow-fang.cdx.json
       - name: Build and validate offline deployment wheelhouse
         run: |
           bash scripts/build-offline-wheelhouse.sh shadow-core shadow-claw
@@ -161,4 +161,4 @@ jobs:
       - run: python3.11 -m pip install --no-deps .
       - run: python3.11 -m pytest -q -m "not postgresql"
       - run: python3.11 -m build
-      - run: python3.11 scripts/generate-sbom.py --lock requirements.lock --component shadow-fang --version 0.3.0-rc2 --output build/shadow-fang.cdx.json
+      - run: python3.11 scripts/generate-sbom.py --lock requirements.lock --component shadow-fang --version 0.3.0 --output build/shadow-fang.cdx.json
