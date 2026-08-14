@@ -60,7 +60,7 @@ def test_compose_assets_preserve_unprivileged_runtime_boundaries() -> None:
     proxy = compose["services"]["reverse-proxy"]
     postgresql = compose["services"]["postgresql"]
     assert fang["user"] == "65532:65532"
-    assert fang["image"] == "shadow-fang:${SHADOW_FANG_IMAGE_TAG:-0.3.0-rc2}"
+    assert fang["image"] == "shadow-fang:${SHADOW_FANG_IMAGE_TAG:-0.3.0}"
     assert fang["tmpfs"] == ["/tmp:size=256m,mode=0700"]
     assert proxy["user"] == "101:101"
     assert proxy["cap_drop"] == ["ALL"] and "cap_add" not in proxy
@@ -104,7 +104,7 @@ def test_fresh_database_ownership_regression_is_executed_by_ci() -> None:
         assert expected in validator
 
 
-def test_rc2_version_is_consistent_across_current_release_inputs() -> None:
+def test_stable_version_is_consistent_across_current_release_inputs() -> None:
     root = Path(__file__).resolve().parents[1]
     current_inputs = {
         "project": (root / "pyproject.toml").read_text(encoding="utf-8"),
@@ -115,7 +115,10 @@ def test_rc2_version_is_consistent_across_current_release_inputs() -> None:
         "production_environment": (
             root / "deploy/.env.production.example"
         ).read_text(encoding="utf-8"),
-        "release_notes": (root / "README.md").read_text(encoding="utf-8"),
+        "current_documentation": (root / "README.md").read_text(encoding="utf-8"),
+        "deployment_documentation": (
+            root / "docs/PRODUCTION_DEPLOYMENT.md"
+        ).read_text(encoding="utf-8"),
         "wheelhouse": (root / "scripts/build-offline-wheelhouse.sh").read_text(
             encoding="utf-8"
         ),
@@ -126,11 +129,14 @@ def test_rc2_version_is_consistent_across_current_release_inputs() -> None:
     }
     for name in (
         "project", "package", "api", "compose", "production_environment",
-        "release_notes", "inventory", "workflow",
+        "current_documentation", "inventory", "workflow",
     ):
-        assert "0.3.0-rc2" in current_inputs[name]
-    for name in ("container", "wheelhouse"):
-        assert "0.3.0rc2" in current_inputs[name]
+        assert "0.3.0" in current_inputs[name]
+    for name in ("container", "wheelhouse", "deployment_documentation"):
+        assert "0.3.0" in current_inputs[name]
+    for content in current_inputs.values():
+        assert "0.3.0-rc2" not in content
+        assert "0.3.0rc2" not in content
 
 
 def test_production_image_inputs_derive_from_current_release_version() -> None:
@@ -139,7 +145,7 @@ def test_production_image_inputs_derive_from_current_release_version() -> None:
     human_version = re.search(r'^version = "([^"]+)"$', project, re.MULTILINE)
     assert human_version is not None
     release_version = human_version.group(1)
-    assert Version(release_version).public == "0.3.0rc2"
+    assert Version(release_version).public == "0.3.0"
 
     compose = yaml.safe_load((root / "deploy/docker-compose.yml").read_text(encoding="utf-8"))
     compose_image = compose["x-fang-service"]["image"]
